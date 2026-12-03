@@ -974,7 +974,7 @@
   const liveBosses = () => live;
   function loadLive(force) {
     if (live && !force && Date.now() - live.at < 3 * 3600 * 1000) return;
-    fetch(RAIDS_URL, { cache: 'no-store' }).then(r => r.json()).then(raw => {
+    fetch(RAIDS_URL, { cache: 'no-store', signal: AbortSignal.timeout(30000) }).then(r => r.json()).then(raw => {
       live = { at: Date.now(), list: mapLive(raw) };
       try { localStorage.setItem(BOSSCACHE, JSON.stringify(live)); } catch (e) {}
       if (current === 'raids') renderRaids();
@@ -1245,7 +1245,7 @@
   const evDate = s => s ? new Date(s) : null;
   function loadEvents(force) {
     if (evData && !force && Date.now() - evData.at < 3 * 3600 * 1000) return;
-    Promise.all(['events', 'eggs', 'research'].map(n => fetch(SD + n + '.json', { cache: 'no-store' }).then(r => r.json()).catch(() => null))).then(([events, eggs, research]) => {
+    Promise.all(['events', 'eggs', 'research'].map(n => fetch(SD + n + '.json', { cache: 'no-store', signal: AbortSignal.timeout(30000) }).then(r => r.json()).catch(() => null))).then(([events, eggs, research]) => {
       if (!events && evData) return;
       evData = { at: Date.now(), events: events || [], eggs: eggs || [], research: research || [] };
       try { localStorage.setItem(EVCACHE, JSON.stringify(evData)); } catch (e) {}
@@ -1428,7 +1428,7 @@
   let pvLoading = {};
   function loadFormats(force) {
     if (pvp.fmts && !force && Date.now() - pvp.fmtAt < 24 * 3600e3) return;
-    fetch(PVGM, { cache: 'no-store' }).then(r => r.json()).then(g => {
+    fetch(PVGM, { cache: 'no-store', signal: AbortSignal.timeout(30000) }).then(r => r.json()).then(g => {
       pvp.fmts = (g.formats || []).filter(f => !f.hideRankings && f.cup !== 'custom' && !(f.cup === 'all')).map(f => ({ key: f.cup + '|' + f.cp, cup: f.cup, cp: f.cp, title: f.title, rules: f.rules || [] }));
       pvp.fmtAt = Date.now(); savePvp(); if (current === 'pvp') renderPvp();
       // Attacken-Pools für das nächste Öffnen merken und gleich einmischen
@@ -1440,7 +1440,7 @@
   function loadLeague(k) {
     if (pvLoading[k] || (pvp.L[k] && (!pvp.L[k].length || pvp.L[k][0].fu) && Date.now() - (pvp.at[k] || 0) < 24 * 3600e3)) return;
     const [cup, cp] = k.split('|'); pvLoading[k] = true;
-    fetch('https://raw.githubusercontent.com/pvpoke/pvpoke/master/src/data/rankings/' + cup + '/overall/rankings-' + cp + '.json', { cache: 'no-store' }).then(r => r.json())
+    fetch('https://raw.githubusercontent.com/pvpoke/pvpoke/master/src/data/rankings/' + cup + '/overall/rankings-' + cp + '.json', { cache: 'no-store', signal: AbortSignal.timeout(30000) }).then(r => r.json())
       .then(list => { pvp.L[k] = list.slice(0, 300).map(pvEntry); pvp.at[k] = Date.now(); savePvp(); })
       .catch(() => { if (!pvp.L[k]) pvp.L[k] = []; })
       .finally(() => { pvLoading[k] = false; renderAll(); });
@@ -1481,7 +1481,7 @@
     if (pvLoading[k]) return;
     if (pvp.L[k] && pvp.L[k].length && pvp.L[k][0].fu && !force && Date.now() - (pvp.at[k] || 0) < 24 * 3600e3) return;
     pvLoading[k] = true;
-    fetch('https://raw.githubusercontent.com/pvpoke/pvpoke/master/src/data/rankings/' + f.cup + '/overall/rankings-' + f.cp + '.json', { cache: 'no-store' }).then(r => r.json())
+    fetch('https://raw.githubusercontent.com/pvpoke/pvpoke/master/src/data/rankings/' + f.cup + '/overall/rankings-' + f.cp + '.json', { cache: 'no-store', signal: AbortSignal.timeout(30000) }).then(r => r.json())
       .then(list => { pvp.L[k] = list.slice(0, 300).map(pvEntry); pvp.at[k] = Date.now(); savePvp(); })
       .catch(() => { if (!pvp.L[k]) pvp.L[k] = []; })
       .finally(() => { pvLoading[k] = false; if (current === 'pvp') renderPvp(); });
@@ -2357,7 +2357,7 @@
   function loadRocket(force) {
     if (rocketLoading || (rocket && !force && Date.now() - rocket.at < 12 * 3600e3)) return;
     rocketLoading = true;
-    fetch(SD + 'rocketLineups.json', { cache: 'no-store' }).then(r => r.json()).then(list => { rocket = { at: Date.now(), list }; try { localStorage.setItem(RKCACHE, JSON.stringify(rocket)); } catch (e) {} })
+    fetch(SD + 'rocketLineups.json', { cache: 'no-store', signal: AbortSignal.timeout(30000) }).then(r => r.json()).then(list => { rocket = { at: Date.now(), list }; try { localStorage.setItem(RKCACHE, JSON.stringify(rocket)); } catch (e) {} })
       .catch(() => {}).finally(() => { rocketLoading = false; if (current === 'rocket') renderRocket(); });
   }
   const RKNAME = { Giovanni: 'Giovanni', Cliff: 'Cliff', Arlo: 'Arlo', Sierra: 'Sierra' };
@@ -2574,7 +2574,7 @@
   });
   $('#pvpType').addEventListener('input', renderPvp);
   $('#cupSel').addEventListener('input', e => { if (e.target.value) { state.ui.pvKey = e.target.value; save(); loadPvp(); renderPvp(); } });
-  $('#pvpReload').addEventListener('click', () => { delete pvp.L[curFmt().key]; renderPvp(); loadPvp(true); });
+  $('#pvpReload').addEventListener('click', () => { const k = curFmt().key; if (pvLoading[k]) return; $('#pvpStamp').textContent = 'Lädt neu …'; loadPvp(true); });
   setTimeout(() => { if (notifSettings().on) { loadEvents(); checkNotifs(); } }, 4000);
   document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.src; if (!k) return; const off = new Set(state.ui.srcOff || []); if (e.target.checked) off.delete(k); else off.add(k); state.ui.srcOff = [...off]; news = null; save(); loadNews(true); renderSources(); });
   $('#liveReload').addEventListener('click', () => { live = null; renderRaids(); loadLive(true); });
